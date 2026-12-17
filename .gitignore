@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+data/
+.local/
+artifacts/
+deliverables/
+*.db
+*.db-shm
+*.db-wal
+*.user
+.vs/
