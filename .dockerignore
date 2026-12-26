@@ -1,0 +1,9 @@
+.git
+.local
+bin
+obj
+data
+dist
+docs
+outputs
+scripts

@@ -10,6 +10,11 @@ public static class ClinicTime
         try { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei"); }
         catch (TimeZoneNotFoundException) { return TimeZoneInfo.FindSystemTimeZoneById("Taipei Standard Time"); }
     }
+    /// <summary>要寫入資料庫的目前時間。timestamptz 只到微秒，先對齊，回應與之後讀回的值才會相同。</summary>
+    public static DateTime NowForStorage
+    {
+        get { var now = DateTime.UtcNow; return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)); }
+    }
     public static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zone));
     public static DateTime Utc(DateOnly date, TimeOnly time) => TimeZoneInfo.ConvertTimeToUtc(
         DateTime.SpecifyKind(date.ToDateTime(time), DateTimeKind.Unspecified), Zone);

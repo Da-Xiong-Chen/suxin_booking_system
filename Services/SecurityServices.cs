@@ -6,8 +6,8 @@ using CounselingBooking.Models;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace CounselingBooking.Services;
 
@@ -84,9 +84,14 @@ public static class GuestAccess
 
 public static class DatabaseErrors
 {
-    public static bool IsConflict(Exception error) => error switch {
-        SqliteException sqlite => sqlite.SqliteErrorCode is 19 or 5 or 6,
-        DbUpdateException { InnerException: SqliteException sqlite } => sqlite.SqliteErrorCode is 19 or 5 or 6,
-        _ => false
-    };
+    // 兩個操作互相衝突：重複、鎖定逾時、序列化失敗或死結。
+    public static bool IsConflict(Exception error) => Unwrap(error) is PostgresException {
+        SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.LockNotAvailable
+            or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected };
+
+    // 資料庫連不上或正在啟動，稍後重試就有機會成功。
+    public static bool IsUnavailable(Exception error) => Unwrap(error) is NpgsqlException { IsTransient: true };
+
+    private static Exception Unwrap(Exception error) => error is PostgresException or NpgsqlException
+        ? error : error.InnerException is { } inner ? Unwrap(inner) : error;
 }

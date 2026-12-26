@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 var contentRoot = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot"))
@@ -44,10 +43,10 @@ if (trustForwardedTunnel)
 }
 
 builder.Services.AddProblemDetails();
-builder.Services.AddDbContext<BookingDbContext>(options => options.UseSqlite(
-    new SqliteConnectionStringBuilder {
-        DataSource = Path.Combine(dataDirectory, "appointments.db"), DefaultTimeout = 15
-    }.ToString()));
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("請設定 ConnectionStrings__Default（PostgreSQL 連線字串）。");
+builder.Services.AddDbContext<BookingDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddSingleton(new AdminCredentials(dataDirectory));
 builder.Services.AddDataProtection().SetApplicationName("SuxinCounselingBooking")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
@@ -112,9 +111,19 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
-using (var scope = app.Services.CreateScope())
+// 資料庫可能比網站晚啟動；連不上時等待重試，最多約一分鐘。
+for (var attempt = 1; ; attempt++)
 {
-    await DemoData.InitializeAsync(scope.ServiceProvider.GetRequiredService<BookingDbContext>());
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        await DemoData.InitializeAsync(scope.ServiceProvider.GetRequiredService<BookingDbContext>());
+        break;
+    }
+    catch (Exception error) when (attempt < 30 && DatabaseErrors.IsUnavailable(error))
+    {
+        await Task.Delay(TimeSpan.FromSeconds(2));
+    }
 }
 app.MapPublicEndpoints();
 app.MapAdminEndpoints();

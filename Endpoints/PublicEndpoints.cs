@@ -14,7 +14,7 @@ public static class PublicEndpoints
     public static void MapPublicEndpoints(this IEndpointRouteBuilder routes)
     {
         var api = routes.MapGroup("/api");
-        api.MapGet("/health", () => Results.Ok(new { status = "ok", storage = "SQLite" }));
+        api.MapGet("/health", () => Results.Ok(new { status = "ok", storage = "PostgreSQL" }));
         api.MapGet("/config", async (BookingDbContext database) => Results.Ok(new {
             clinicName = "舒心心理諮商所", isDemo = true, timeZone = "Asia/Taipei",
             today = ClinicTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -60,17 +60,18 @@ public static class PublicEndpoints
         if (errors.Count > 0) return InputValidation.Errors(errors);
         try
         {
-            // SQLite 的寫入交易將「檢查時段」與「占用時段」包成同一個操作。
+            // PostgreSQL 允許多人同時寫入，所以先鎖住這個時段，再檢查與占用。
+            // 其他人搶同一時段、或後台正要關閉它時，會等這筆交易結束才繼續。
             // 唯一索引是最後一道保護，不能只依賴前端顯示的可約狀態。
             await using var transaction = await database.Database.BeginTransactionAsync();
-            var slot = await database.Slots.Include(s => s.Counselor).FirstOrDefaultAsync(s => s.Id == request.SlotId);
+            var slot = await database.LockSlot(request.SlotId).Include(s => s.Counselor).FirstOrDefaultAsync();
             if (slot is null || !OfficialCounselorCatalog.IsOfficial(slot.Counselor.Name))
                 return InputValidation.Field("slotId", "找不到選擇的預約時段。" );
             if (!slot.IsOpen || slot.StartAt < DateTime.UtcNow.AddMinutes(15)
                 || await database.Bookings.AnyAsync(b => b.SlotId == slot.Id && b.Status != BookingStatus.Cancelled))
                 return InputValidation.Conflict("這個時段已無法預約，請重新選擇。" );
             var token = GuestAccess.NewToken();
-            var now = DateTime.UtcNow;
+            var now = ClinicTime.NowForStorage;
             var booking = new Booking {
                 Reference = "SU-" + ClinicTime.Today.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
                 Slot = slot, SlotId = slot.Id, Service = request.Service!, Name = request.Name!.Trim(),
@@ -111,7 +112,7 @@ public static class PublicEndpoints
             if (booking.Status != BookingStatus.Confirmed || booking.Slot.StartAt <= DateTime.UtcNow)
                 return InputValidation.Conflict("這筆預約目前無法取消。" );
             booking.Status = BookingStatus.Cancelled;
-            booking.UpdatedAt = DateTime.UtcNow;
+            booking.UpdatedAt = ClinicTime.NowForStorage;
             booking.Version++;
             await database.SaveChangesAsync();
             await transaction.CommitAsync();

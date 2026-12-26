@@ -1,0 +1,33 @@
+# 本機執行用：docker compose up --build
+# 資料庫只開在這台電腦（127.0.0.1）。正式部署請改掉預設密碼。
+name: counseling-booking
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_DB: booking
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-booking-local}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "booking"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: .
+    depends_on: {db: {condition: service_healthy}}
+    ports: ["127.0.0.1:5198:8080"]
+    environment:
+      URLS: http://0.0.0.0:8080
+      COUNSELING_DATA_DIR: /data
+      COUNSELING_ADMIN_PASSWORD: ${COUNSELING_ADMIN_PASSWORD:-}
+      ConnectionStrings__Default: "Host=db;Database=booking;Username=booking;Password=${POSTGRES_PASSWORD:-booking-local};Maximum Pool Size=30"
+    volumes: ["web-data:/data"]
+
+volumes:
+  db-data:
+  web-data:

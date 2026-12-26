@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param(
     [ValidateRange(0, 65535)][int]$Port = 0,
-    [switch]$UseBuiltDll
+    [switch]$UseBuiltDll,
+    # A role that may create databases; the script adds its own isolated database name.
+    [string]$PostgresServer = 'Host=127.0.0.1;Port=5433;Username=booking;Password=booking-local'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -17,12 +19,15 @@ $checks = New-Object 'System.Collections.Generic.List[object]'
 $secrets = New-Object 'System.Collections.Generic.List[string]'
 $testPassword = 'Verify-' + [Guid]::NewGuid().ToString('N') + '!'
 $secrets.Add($testPassword)
+$secrets.Add($PostgresServer)
 $ownedProcess = $null
 $serverStarts = 0
 $success = $false
 $failure = $null
 $csrf = $null
 $previousDataDirectory = $env:COUNSELING_DATA_DIR
+$previousConnection = $env:ConnectionStrings__Default
+$databaseName = 'verify_' + [Guid]::NewGuid().ToString('N')
 $previousPassword = $env:COUNSELING_ADMIN_PASSWORD
 $previousDotnetRoot = $env:DOTNET_ROOT
 $previousEnvironment = $env:ASPNETCORE_ENVIRONMENT
@@ -109,6 +114,7 @@ function Send-Api {
 function Start-OwnedServer {
     $script:serverStarts += 1
     $env:COUNSELING_DATA_DIR = $dataDirectory
+    $env:ConnectionStrings__Default = $PostgresServer + ';Maximum Pool Size=20;Database=' + $databaseName
     $env:COUNSELING_ADMIN_PASSWORD = $testPassword
     $env:ASPNETCORE_ENVIRONMENT = 'Production'
     $script:ownedProcess = Start-Process -FilePath $serverFile -ArgumentList $serverArguments -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru `
@@ -169,7 +175,7 @@ try {
     }
     Start-OwnedServer
     $health = Send-Api 'GET' '/api/health'
-    Assert-Check ($health.Status -eq 200 -and $health.Body.storage -eq 'SQLite') 'Health reports a running SQLite backend'
+    Assert-Check ($health.Status -eq 200 -and $health.Body.storage -eq 'PostgreSQL') 'Health reports a running PostgreSQL backend'
     $config = Send-Api 'GET' '/api/config'
     Assert-Check ($config.Status -eq 200 -and $config.Body.isDemo -and $config.Body.timeZone -eq 'Asia/Taipei') 'Public configuration identifies the demo and Taiwan timezone'
     $expectedCounselors = @('劉素鳳','劉懿慧','簡杏桂','鄭素玉','蔡富傑','劉璐琍','林儀甄','林琬蓁','吳郁儒','高紹芬','謝亞倫')
@@ -366,10 +372,6 @@ try {
     Assert-Check ($afterLogout.Status -eq 401) 'Administrative records are protected again after sign-out'
 
     Stop-OwnedServer
-    $databaseFiles = @(Get-ChildItem -LiteralPath $dataDirectory -File -Filter '*.db')
-    Assert-Check ($databaseFiles.Count -eq 1) 'The isolated data directory contains one SQLite database'
-    $header = [IO.File]::ReadAllBytes($databaseFiles[0].FullName)
-    Assert-Check ([Text.Encoding]::ASCII.GetString($header, 0, 15) -eq 'SQLite format 3') 'Persistent storage has a real SQLite file header'
     Start-OwnedServer
     $persistedCancelled = Send-Api 'GET' ('/api/bookings/' + $reference) -Token $managementToken
     $persistedConfirmed = Send-Api 'GET' ('/api/bookings/' + $raceReference) -Token $raceToken
@@ -388,6 +390,7 @@ finally {
     try { Stop-OwnedServer } catch { if ($null -eq $failure) { $failure = $_.Exception.Message; $success = $false } }
     $publicClient.Dispose(); $adminClient.Dispose()
     $env:COUNSELING_DATA_DIR = $previousDataDirectory
+    $env:ConnectionStrings__Default = $previousConnection
     $env:COUNSELING_ADMIN_PASSWORD = $previousPassword
     $env:DOTNET_ROOT = $previousDotnetRoot
     $env:ASPNETCORE_ENVIRONMENT = $previousEnvironment
@@ -395,6 +398,7 @@ finally {
     $report = [ordered]@{
         success = $success; checkedAtUtc = [DateTime]::UtcNow.ToString('o'); serverKind = $serverKind
         checksPassed = $checks.Count; serverStarts = $serverStarts; isolatedDataDirectory = $dataDirectory
+        isolatedDatabase = $databaseName
         failure = $failure; checks = @($checks.ToArray())
     }
     $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8

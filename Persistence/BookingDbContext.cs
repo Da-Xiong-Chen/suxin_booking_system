@@ -9,6 +9,10 @@ public class BookingDbContext(DbContextOptions<BookingDbContext> options) : DbCo
     public DbSet<AvailabilitySlot> Slots => Set<AvailabilitySlot>();
     public DbSet<Booking> Bookings => Set<Booking>();
 
+    /// <summary>讀取時段並鎖住該列，直到目前的交易結束。必須在交易裡使用。</summary>
+    public IQueryable<AvailabilitySlot> LockSlot(int id) =>
+        Slots.FromSql($"""SELECT * FROM "Slots" WHERE "Id" = {id} FOR UPDATE""");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var counselor = modelBuilder.Entity<Counselor>();

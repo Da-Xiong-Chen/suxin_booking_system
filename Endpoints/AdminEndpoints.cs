@@ -44,7 +44,7 @@ public static class AdminEndpoints
     {
         if (!string.IsNullOrEmpty(status) && !BookingStatus.IsValid(status))
             return InputValidation.Field("status", "請選擇有效的預約狀態。" );
-        if ((search?.Trim().Length ?? 0) > 100) return InputValidation.Field("search", "搜尋文字最多 100 字。" );
+        if ((search?.Trim().Length ?? 0) > 100 || !InputValidation.IsStorable(search)) return InputValidation.Field("search", "搜尋文字最多 100 字。" );
         if (counselorId.HasValue && !await database.Counselors.AnyAsync(c => c.Id == counselorId.Value))
             return InputValidation.Field("counselorId", "請選擇有效的心理師。" );
         var first = default(DateOnly); var last = default(DateOnly);
@@ -99,7 +99,7 @@ public static class AdminEndpoints
                 return InputValidation.Conflict("預約尚未開始，現在無法標示為完成。" );
             booking.Status = request.Status!;
             booking.InternalNotes = request.InternalNotes?.Trim() ?? "";
-            booking.UpdatedAt = DateTime.UtcNow;
+            booking.UpdatedAt = ClinicTime.NowForStorage;
             booking.Version++;
             await database.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -156,7 +156,7 @@ public static class AdminEndpoints
         try
         {
             await using var transaction = await database.Database.BeginTransactionAsync();
-            var slot = await database.Slots.Include(s => s.Counselor).FirstOrDefaultAsync(s => s.Id == id);
+            var slot = await database.LockSlot(id).Include(s => s.Counselor).FirstOrDefaultAsync();
             if (slot is null) return Results.Problem(statusCode: 404, title: "找不到這個時段。" );
             if (slot.StartAt <= DateTime.UtcNow) return InputValidation.Conflict("已開始的時段不能修改。" );
             var isBooked = await database.Bookings.AnyAsync(b => b.SlotId == id && b.Status != BookingStatus.Cancelled);

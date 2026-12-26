@@ -9,6 +9,6 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**;.local/**;data/**;artifacts/**;outputs/**;deliverables/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
 </Project>

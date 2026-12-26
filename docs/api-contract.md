@@ -10,7 +10,7 @@
 
 ## 公開端
 
-- GET /api/health -> {status:"ok",storage:"SQLite"}
+- GET /api/health -> {status:"ok",storage:"PostgreSQL"}
 - GET /api/config -> {clinicName:"舒心心理諮商所",isDemo:true,timeZone:"Asia/Taipei",today:"yyyy-MM-dd",services:[{id,name,description,durationMinutes:50}],counselors:[{id,name,specialty,description,initials,color}]}。心理師名單為舒心官網公開 11 位；isDemo 表示預約排班仍為展示設定。選單與可預約時段只提供目前官網名單。
 - GET /api/slots?counselorId=1&from=yyyy-MM-dd&to=yyyy-MM-dd -> {items:[{id,counselorId,startAt,endAt,isAvailable}],timeZone:"Asia/Taipei"}。範圍最多 31 天，from/to 必填，可省 counselorId 取得全部；只回傳未來且 isOpen 的時段，已被占用的 isAvailable=false。時間開始至少 15 分鐘後才可預約。
 - POST /api/bookings body {slotId,service,name,phone,email,consent} -> 201 {reference,managementToken,booking:GuestBooking}。name 必填<=40；phone 台灣手機 ^09[0-9]{8}$；email 選填<=120、有效 email；consent 必須 true。service 只允許三種。slotId 必須存在、開放、未被 confirmed/completed 占用且至少15分鐘後。立即 confirmed。資料庫唯一限制及交易保證搶位最多一人成功。reference 與 managementToken 後端產生，token 雜湊保存。
@@ -40,7 +40,7 @@ AdminBooking = GuestBooking + {id,internalNotes,version}，不得包含 token �
 
 ## 本機與交付
 
-ASP.NET Core net10.0 + EF Core SQLite 10.0.16。專案名稱 CounselingBooking，namespace CounselingBooking。原始碼資料庫類別用 Persistence 目錄，避免 Windows Data/data 大小寫混用。持久資料目錄由 COUNSELING_DATA_DIR 指定，啟動器設定為專案 data；預設 ContentRoot/data。固定當地時區顯示、SQLite UTC讀回Kind明確。Public/admin相關回應 Cache-Control:no-store。限制登入/預約頻率，不記錄姓名電話與 token。SQLite Schema 若後續變更要 migrations。
+ASP.NET Core net10.0 + EF Core（Npgsql 10.0.4）＋PostgreSQL。專案名稱 CounselingBooking，namespace CounselingBooking。原始碼資料庫類別用 Persistence 目錄，避免 Windows Data/data 大小寫混用。資料庫由環境變數 ConnectionStrings__Default 指定。管理員帳號與金鑰放在 COUNSELING_DATA_DIR，預設 ContentRoot/data。固定當地時區顯示，時間以 timestamptz（UTC）保存。Public/admin相關回應 Cache-Control:no-store。限制登入/預約頻率，不記錄姓名電話與 token。資料表結構若後續變更要 migrations。
 
 首次建立 DB 加入官網公開的 11 位心理師及接下來21日符合營業時間的示範時段（每人每天至少2個），不加入真實訪客資料。啟動時依姓名同步公開介紹，僅為新加入的心理師建立示範排班；既有排班與預約保留且不重複加入。舊版 A/B/C 示範心理師與歷史預約保留原始關係，避免將舊預約錯誤歸給真實心理師；舊版人員不再提供新預約或新增時段。
 
