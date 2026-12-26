@@ -84,7 +84,7 @@ docker compose exec web cat /data/admin-access.txt
 
 想直接從原始碼執行時，另外需要 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)：`scripts/start.ps1` 會用 Docker 開資料庫，再執行 `dotnet run`。要連到其他 PostgreSQL，請設定環境變數 `ConnectionStrings__Default`。
 
-首次啟動會建立接下來 21 天的示範時段。重新啟動不會再補，用完後請從後台新增。
+首次啟動會建立接下來 90 天的示範時段。重新啟動不會再補，用完後請從後台新增。
 
 ## API
 

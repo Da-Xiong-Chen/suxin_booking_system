@@ -6,6 +6,9 @@ namespace CounselingBooking.Persistence;
 
 public static class DemoData
 {
+    // 與後台新增時段、前台日曆的上限一致。
+    private const int OpenDays = 90;
+
     public static async Task InitializeAsync(BookingDbContext database)
     {
         await database.Database.EnsureCreatedAsync();
@@ -28,7 +31,7 @@ public static class DemoData
         }
         // 不更名或刪除舊版 A/B/C：既有預約仍透過原 ID 保留原心理師名稱。
         await database.SaveChangesAsync();
-        for (var offset = 1; offset <= 21; offset++)
+        for (var offset = 1; offset <= OpenDays; offset++)
         {
             var date = ClinicTime.Today.AddDays(offset);
             if (date.DayOfWeek == DayOfWeek.Sunday) continue;

@@ -58,7 +58,7 @@
   function renderCalendar() {
     const [year, month] = state.month.split('-').map(Number); $('month-title').textContent = `${year} 年 ${month} 月`;
     $('month-prev').disabled = state.month <= state.config.today.slice(0, 7);
-    const latest = new Date(`${state.config.today}T12:00:00Z`); latest.setUTCMonth(latest.getUTCMonth() + 2); $('month-next').disabled = state.month >= latest.toISOString().slice(0, 7);
+    const latest = new Date(`${state.config.today}T12:00:00Z`); latest.setUTCDate(latest.getUTCDate() + 90); $('month-next').disabled = state.month >= latest.toISOString().slice(0, 7);
     const node = $('calendar-grid'); node.replaceChildren(); const start = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7; for (let i = 0; i < start; i++) { const blank = el('span', 'calendar-empty'); blank.setAttribute('aria-hidden', 'true'); node.append(blank); }
     const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
     for (let d = 1; d <= count; d++) { const key = `${state.month}-${String(d).padStart(2, '0')}`; const slots = state.slots.filter(s => U.dateKey(s.startAt) === key); const available = slots.filter(s => s.isAvailable).length; const button = el('button', 'calendar-day'); button.type = 'button'; button.disabled = !slots.length; button.setAttribute('aria-pressed', String(state.day === key)); button.setAttribute('aria-label', `${U.day(key)}，${slots.length ? available ? `${available} 個可預約時段` : '時段已滿' : '未開放'}`); button.append(el('span', '', String(d))); if (slots.length) button.append(el('small', '', available ? `${available} 時段` : '已額滿')); button.addEventListener('click', () => { state.day = key; state.slot = null; renderCalendar(); renderTimes(); summary(); }); node.append(button); }

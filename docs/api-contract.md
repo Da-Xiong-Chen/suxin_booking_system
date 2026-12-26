@@ -42,6 +42,6 @@ AdminBooking = GuestBooking + {id,internalNotes,version}，不得包含 token �
 
 ASP.NET Core net10.0 + EF Core（Npgsql 10.0.4）＋PostgreSQL。專案名稱 CounselingBooking，namespace CounselingBooking。原始碼資料庫類別用 Persistence 目錄，避免 Windows Data/data 大小寫混用。資料庫由環境變數 ConnectionStrings__Default 指定。管理員帳號與金鑰放在 COUNSELING_DATA_DIR，預設 ContentRoot/data。固定當地時區顯示，時間以 timestamptz（UTC）保存。Public/admin相關回應 Cache-Control:no-store。限制登入/預約頻率，不記錄姓名電話與 token。資料表結構若後續變更要 migrations。
 
-首次建立 DB 加入官網公開的 11 位心理師及接下來21日符合營業時間的示範時段（每人每天至少2個），不加入真實訪客資料。啟動時依姓名同步公開介紹，僅為新加入的心理師建立示範排班；既有排班與預約保留且不重複加入。舊版 A/B/C 示範心理師與歷史預約保留原始關係，避免將舊預約錯誤歸給真實心理師；舊版人員不再提供新預約或新增時段。
+首次建立 DB 加入官網公開的 11 位心理師及接下來90日符合營業時間的示範時段（每人每天至少2個），不加入真實訪客資料。啟動時依姓名同步公開介紹，僅為新加入的心理師建立示範排班；既有排班與預約保留且不重複加入。舊版 A/B/C 示範心理師與歷史預約保留原始關係，避免將舊預約錯誤歸給真實心理師；舊版人員不再提供新預約或新增時段。
 
 前端路徑 /index.html 公開預約；/booking.html 查詢/取消；/admin.html 管理後台。成功頁管理連結 booking.html#reference=...&token=...，token 不放 query 或 localStorage；可提供複製管理連結、ICS下載。訪客填寫內容以 textContent/value 顯示。禁用外部 CDN 依賴。README 含啟動、後端學習、API、demo與正式串接界線。
